@@ -36,10 +36,11 @@ class Clock:
         return self.t
 
 
-def make(tmp_path, mapper=MAPPER):
+def make(tmp_path, mapper=MAPPER, calibrated=True):
     pipe, clock = FakePipeline(mapper), Clock()
     ctrl = Controller(pipe, runs_dir=str(tmp_path / "runs"), calibration_path=str(tmp_path / "cal.json"),
                       meta={"camera": "test"}, clock=clock)
+    ctrl.calibrated_in_session = calibrated and mapper is not None
     return ctrl, pipe, clock
 
 
@@ -243,3 +244,19 @@ def test_cancel_in_setup_aborts_pack(tmp_path):
     ctrl.cancel()
     assert ctrl.handle_frame(FRAME).mode == "sandbox"
     assert len(list((tmp_path / "runs").iterdir())) == 1
+
+
+def test_pack_needs_a_calibration_made_in_this_session(tmp_path):
+    ctrl, _, _ = make(tmp_path, calibrated=False)  # a mapper is loaded from an earlier session
+    with pytest.raises(ValueError, match="calibrate"):
+        ctrl.start_pack(PACK, "Ann")
+    ctrl.calibrated_in_session = True
+    ctrl.start_pack(PACK, "Ann")
+
+
+def test_in_app_calibration_unlocks_pack_and_stamps_the_time(tmp_path):
+    ctrl, pipe, _ = make(tmp_path, mapper=None)
+    calibrate(ctrl, pipe)
+    assert ctrl.calibrated_in_session
+    ctrl.start_pack(PACK, "Ann")
+    assert "created" in GazeMapper.load_meta(str(tmp_path / "cal.json"))

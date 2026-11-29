@@ -1,4 +1,6 @@
 """MediaPipe FaceLandmarker wrapper: camera frame -> 4 gaze features."""
+from pathlib import Path
+
 import cv2
 import mediapipe as mp
 import numpy as np
@@ -12,7 +14,7 @@ class FaceTracker:
     def __init__(self, model_path: str | None = None):
         model_path = model_path or face_model_path()
         options = vision.FaceLandmarkerOptions(
-            base_options=mp.tasks.BaseOptions(model_asset_path=model_path),
+            base_options=mp.tasks.BaseOptions(model_asset_buffer=Path(model_path).read_bytes()),  # buffer: non-ASCII paths on Windows
             running_mode=vision.RunningMode.IMAGE,
             num_faces=1,
             output_facial_transformation_matrixes=True,

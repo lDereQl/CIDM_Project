@@ -22,7 +22,7 @@ def _row(meta: dict, source: str) -> dict:
         "lighting": params.get("lighting", ""), "hit_rate": overall.get("hit_rate"),
         "hit_rate_class": overall.get("hit_rate_class"), "frames_scored": overall.get("frames_scored"),
         "no_face_frames": overall.get("no_face_frames"), "calib_train_px": calib.get("train_px"),
-        "calib_loo_px": calib.get("leave_one_out_px"), "source": source,
+        "calib_loo_px": calib.get("leave_one_out_px"), "source": source, "_started": str(meta.get("started", "")),
     }
 
 
@@ -39,7 +39,24 @@ def _handle(run_name: str, meta_text: str | None, source: str, rows: list, messa
     if not meta.get("completed"):
         messages.append(f"{source}: run {run_name} ({row['scenario']}) is incomplete, skipped")
         return
+    if not row["participant"]:
+        messages.append(f"{source}: run {run_name} ({row['scenario']}) has no participant (practice run), skipped")
+        return
     rows.append(row)
+
+
+def _keep_latest(rows: list[dict], messages: list[str]) -> list[dict]:
+    """If a participant has several completed runs of one scenario (a restarted pack), keep the latest."""
+    groups: dict[tuple, list[dict]] = defaultdict(list)
+    for row in rows:
+        groups[(row["participant"], row["scenario"])].append(row)
+    kept = []
+    for (who, scenario), group in groups.items():
+        group.sort(key=lambda r: r["_started"])
+        if len(group) > 1:
+            messages.append(f"{who} / {scenario}: {len(group)} runs found, kept the latest ({group[-1]['source']})")
+        kept.append(group[-1])
+    return sorted(kept, key=lambda r: (r["participant"], r["scenario"]))
 
 
 def aggregate(paths: list[str]) -> tuple[list[dict], list[str]]:
@@ -64,7 +81,7 @@ def aggregate(paths: list[str]) -> tuple[list[dict], list[str]]:
                 _handle(frames.parent.name, meta.read_text() if meta.exists() else None, p.name, rows, messages)
         else:
             messages.append(f"{path}: not found")
-    return rows, messages
+    return _keep_latest(rows, messages), messages
 
 
 def main() -> None:
@@ -73,8 +90,8 @@ def main() -> None:
     parser.add_argument("--out", default="summary.csv")
     args = parser.parse_args()
     rows, messages = aggregate(args.paths)
-    with open(args.out, "w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=COLUMNS)
+    with open(args.out, "w", newline="", encoding="utf-8-sig") as f:  # BOM: Excel reads names with accents
+        writer = csv.DictWriter(f, fieldnames=COLUMNS, extrasaction="ignore")
         writer.writeheader()
         writer.writerows(rows)
     for m in messages:

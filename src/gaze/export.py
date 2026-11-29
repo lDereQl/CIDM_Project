@@ -21,9 +21,25 @@ def system_info() -> dict:
 
 def export_results(runs_dir: str, calibration_path: str | None, out_dir: str, participant: str, now=datetime.now) -> Path:
     """Zip every run folder (frames.csv, meta.json), the calibration file and system.json."""
-    run_folders = sorted(p for p in Path(runs_dir).glob("*") if (p / "meta.json").exists())
+    wanted = participant.strip()
+    run_folders, found = [], set()
+    for folder in sorted(Path(runs_dir).glob("*")):
+        meta_file = folder / "meta.json"
+        if not meta_file.exists():
+            continue
+        try:
+            who = json.loads(meta_file.read_text(encoding="utf-8")).get("participant", "")
+        except (json.JSONDecodeError, UnicodeDecodeError, AttributeError):
+            continue
+        found.add(who)
+        if who == wanted:
+            run_folders.append(folder)
     if not run_folders:
-        raise ValueError("no runs to export: run an experiment first")
+        names = ", ".join(sorted(f"'{n}'" for n in found if n)) or "none"
+        raise ValueError(
+            f"no runs for participant '{wanted}' in {runs_dir} (participants found: {names}). "
+            "Type exactly the name you used when you started the pack."
+        )
     Path(out_dir).mkdir(parents=True, exist_ok=True)
     out = Path(out_dir) / f"results-{safe_name(participant)}-{now():%Y%m%d-%H%M%S}.zip"
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:

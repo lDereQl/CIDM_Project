@@ -3,6 +3,7 @@ and by the window (buttons); one lock protects the state. No Tkinter, no camera 
 import threading
 import time
 from dataclasses import asdict, dataclass
+from datetime import datetime
 
 import numpy as np
 
@@ -35,6 +36,7 @@ class Controller:
         self._recorder: RunRecorder | None = None
         self._notes = ""
         self._calib_errors: dict | None = None
+        self.calibrated_in_session = False  # a pack needs a calibration made in this very session
         self._frame_idx = 0
         self._pack: Pack | None = None
         self._pack_queue: list[Scenario] = []
@@ -90,6 +92,11 @@ class Controller:
             self._require_sandbox()
             if self.pipeline.mapper is None:
                 raise ValueError("calibrate first")
+            if not self.calibrated_in_session:
+                raise ValueError(
+                    "calibrate first: a pack needs a calibration made in this session "
+                    "(a calibration loaded from an earlier session may belong to someone else)"
+                )
             if not participant.strip():
                 raise ValueError("enter a participant name or id first")
             self._pack, self._pack_queue, self._participant = pack, list(pack.scenarios), participant.strip()
@@ -146,9 +153,11 @@ class Controller:
                 "train_px": session.train_error,
                 "leave_one_out_px": session.loo_error,
                 "samples": session.n_samples,
+                "created": datetime.now().isoformat(timespec="seconds"),
             }
             session.mapper.save(self.calibration_path, meta=self._calib_errors)
             self.pipeline.set_mapper(session.mapper)
+            self.calibrated_in_session = True
         self._status = session.message
         self.mode, self._session = "sandbox", None
 

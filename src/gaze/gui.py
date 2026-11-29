@@ -27,6 +27,18 @@ from gaze.scenarios import scan_scenarios
 MAX_VIEW_WIDTH = 960
 
 
+class FocusButton(ttk.Button):
+    """A ttk button that never keeps keyboard focus: otherwise Space would press it again."""
+
+    def __init__(self, master, command=None, **kw):
+        def run():
+            if command:
+                command()
+            master.winfo_toplevel().focus_set()
+
+        super().__init__(master, command=run, takefocus=False, **kw)
+
+
 def _pct(rate) -> str:
     return "n/a" if rate is None else f"{rate * 100:.1f}%"
 
@@ -65,6 +77,7 @@ class App:
         self._lock = threading.Lock()
         self._stop = threading.Event()
         self._photo = None
+        self._summaries: list[dict] = []  # filled by the worker, emptied by the window: none lost, none repeated
         self._build()
         self._worker = threading.Thread(target=self._loop, daemon=True)
         self._worker.start()
@@ -88,9 +101,9 @@ class App:
         self.status.pack(fill="x", padx=8, pady=(0, 8))
 
         ttk.Label(right, text="Calibration", font=("Helvetica", 12, "bold")).pack(anchor="w")
-        ttk.Button(right, text="Calibrate", command=lambda: self._call(self.controller.start_calibration)).pack(fill="x")
-        ttk.Button(right, text="Confirm (Space)", command=self.controller.press_space).pack(fill="x")
-        ttk.Button(right, text="Cancel", command=self.controller.cancel).pack(fill="x")
+        FocusButton(right, text="Calibrate", command=lambda: self._call(self.controller.start_calibration)).pack(fill="x")
+        FocusButton(right, text="Confirm (Space)", command=self.controller.press_space).pack(fill="x")
+        FocusButton(right, text="Cancel", command=self.controller.cancel).pack(fill="x")
         ttk.Separator(right).pack(fill="x", pady=8)
         ttk.Label(right, text="Experiment pack (guided)", font=("Helvetica", 12, "bold")).pack(anchor="w")
         ttk.Label(right, text="Your name or id").pack(anchor="w")
@@ -99,8 +112,8 @@ class App:
         self.participant.bind("<Return>", lambda e: self.root.focus_set())
         self.pack_var = tk.StringVar(value=next(iter(self.packs), ""))
         ttk.Combobox(right, textvariable=self.pack_var, values=list(self.packs), state="readonly").pack(fill="x", pady=2)
-        ttk.Button(right, text="Start pack", command=self._start_pack).pack(fill="x")
-        ttk.Button(right, text="Export results", command=self._export).pack(fill="x", pady=(2, 0))
+        FocusButton(right, text="Start pack", command=self._start_pack).pack(fill="x")
+        FocusButton(right, text="Export results", command=self._export).pack(fill="x", pady=(2, 0))
         ttk.Separator(right).pack(fill="x", pady=8)
         ttk.Label(right, text="Single experiment", font=("Helvetica", 12, "bold")).pack(anchor="w")
         self.scenario_var = tk.StringVar(value=next(iter(self.scenarios), ""))
@@ -113,8 +126,8 @@ class App:
         self.notes = tk.Entry(right)
         self.notes.pack(fill="x")
         self.notes.bind("<Return>", lambda e: self.root.focus_set())
-        ttk.Button(right, text="Start experiment", command=self._start_experiment).pack(fill="x", pady=(6, 0))
-        ttk.Button(right, text="Stop", command=self.controller.stop_experiment).pack(fill="x")
+        FocusButton(right, text="Start experiment", command=self._start_experiment).pack(fill="x", pady=(6, 0))
+        FocusButton(right, text="Stop", command=self.controller.stop_experiment).pack(fill="x")
         ttk.Separator(right).pack(fill="x", pady=8)
         ttk.Label(right, text="Summary", font=("Helvetica", 12, "bold")).pack(anchor="w")
         self.summary = tk.Text(right, width=38, height=10, state="disabled", wrap="word")
@@ -186,6 +199,8 @@ class App:
                 view = self.controller.handle_frame(cv2.flip(frame, 1))  # mirror once, here
                 with self._lock:
                     self._view = view
+                    if view.summary:
+                        self._summaries.append(view.summary)
         except Exception as err:  # shown in the window, which stays usable
             with self._lock:
                 self._error = f"Processing stopped: {err}"
@@ -193,6 +208,9 @@ class App:
     def _poll(self) -> None:
         with self._lock:
             view, error = self._view, self._error
+            summaries, self._summaries = self._summaries, []
+        for summary in summaries:
+            self._add_summary(format_summary(summary))
         if view is not None:
             r = view.result
             img = draw_frame(r.frame, r.detections, r.gaze, r.target, r.label, r.fps, r.face_found)
@@ -203,8 +221,6 @@ class App:
             self.video.config(image=self._photo)
             self.instruction.config(text=view.instruction)
             self.status.config(text=error or self._flash or view.status)
-            if view.summary:
-                self._add_summary(format_summary(view.summary))
         elif error:
             self.status.config(text=error)
         if not self._stop.is_set():
@@ -234,7 +250,11 @@ def main() -> None:
     except RuntimeError as err:
         raise SystemExit(f"Cannot start: {err}")
     width, height = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
-    face, detector = FaceTracker(), ObjectDetector()
+    try:
+        face, detector = FaceTracker(), ObjectDetector()
+    except Exception as err:
+        cap.release()
+        raise SystemExit(f"Cannot start: {err}\nRun 'uv run python -m gaze.doctor' to see what is missing.")
     meta = {
         "camera_index": args.camera,
         "camera_resolution": [width, height],

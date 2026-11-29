@@ -6,7 +6,8 @@ Thank you for helping! You will run a guided set of short experiments on your ow
 
 ## What you need
 
-- A laptop or PC with a webcam (Windows, macOS or Linux), internet for the first install.
+- A laptop or PC with a webcam and internet for the first install. Supported: **Windows (64-bit Intel/AMD), Apple Silicon Macs (M1 or newer), Linux (x86-64 or ARM64)**.
+  Not supported: Intel Macs and Windows-on-ARM laptops (a required library has no build for them).
 - **Two similar bottles** (any bottles, e.g. water bottles), **a book**, **a cup**, **a ruler or tape measure**.
 - A table in front of the computer, and about 20 minutes.
 
@@ -60,13 +61,13 @@ recognised objects. Put a bottle, a book and a cup in view and check that each g
 ## 5. Run the experiment pack (about 10-15 minutes)
 
 1. Type your name or id in the field **Your name or id**.
-2. Press **Start pack**.
+2. Press **Start pack**. (It only starts if you calibrated in *this* session; a calibration from earlier or from another person is not accepted.)
 3. For each scenario the window tells you the setup (for example *"Two bottles 20 cm apart"*). Arrange it
    (**measure the distance with the ruler**), then press **Space**.
 4. The window then says *"now look at: bottle (left)"* and so on. Look at the named object until it changes.
    Each scenario takes about 40 seconds. The first second of every target is not counted, so you have time to move your eyes.
 5. Between scenarios you can rest. Press **Space** when you are ready for the next one.
-6. When the window says **Pack finished**, press **Export results**.
+6. When the window says **Pack finished**, press **Export results**. Keep the same name in the name field: only runs with that exact name go into the zip.
 
 If something goes wrong, **Stop** ends the current run (finished runs are kept). You can start the pack again.
 

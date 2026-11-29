@@ -56,6 +56,17 @@ def run_checks() -> list[Check]:
     except Exception as err:
         checks.append(Check("face model", False, str(err)))
     try:
+        import numpy as np
+
+        from gaze.face import FaceTracker
+
+        tracker = FaceTracker()
+        tracker.process(np.zeros((480, 640, 3), dtype=np.uint8))
+        tracker.close()
+        checks.append(Check("face tracker", True, "runs on a test image"))
+    except Exception as err:
+        checks.append(Check("face tracker", False, str(err)))
+    try:
         from gaze.detection import ObjectDetector
 
         ObjectDetector()
