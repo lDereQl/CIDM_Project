@@ -14,6 +14,8 @@ class EmaSmoother:
         self._missed = 0
 
     def update(self, point: tuple[float, float] | None) -> tuple[float, float] | None:
+        if point is not None and not all(math.isfinite(v) for v in point):
+            point = None  # NaN/inf would poison the average forever
         if point is None:
             self._missed += 1
             if self._missed > self.hold_frames:

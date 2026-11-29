@@ -13,23 +13,32 @@ LEFT_EYE_LIDS = (386, 374)  # upper, lower
 LEFT_IRIS = 473
 
 
-def _eye_ratio(lm: np.ndarray, corners, lids, iris) -> tuple[float, float]:
+BLINK_OPENNESS = 0.12  # eyelid gap / eye width below this means the eye is (nearly) closed
+
+
+def _eye_ratio(lm: np.ndarray, corners, lids, iris) -> tuple[float, float] | None:
     xs = sorted(lm[c][0] for c in corners)  # min/max so mirroring does not matter
-    h = (lm[iris][0] - xs[0]) / (xs[1] - xs[0])
+    width = xs[1] - xs[0]
     upper, lower = lm[lids[0]][1], lm[lids[1]][1]
+    if width <= 0 or (lower - upper) / width < BLINK_OPENNESS:
+        return None  # blink: the iris position is not reliable
+    h = (lm[iris][0] - xs[0]) / width
     v = (lm[iris][1] - upper) / (lower - upper)
     return float(h), float(v)
 
 
-def eye_ratios(landmarks: np.ndarray) -> tuple[float, float]:
+def eye_ratios(landmarks: np.ndarray) -> tuple[float, float] | None:
     """Iris position inside the eye opening, averaged over both eyes.
 
     h: 0 = iris at the smaller-x corner, 1 = at the larger-x corner.
     v: 0 = iris at the upper lid, 1 = at the lower lid.
+    Returns None during a blink (either eye nearly closed).
     """
-    rh, rv = _eye_ratio(landmarks, RIGHT_EYE_CORNERS, RIGHT_EYE_LIDS, RIGHT_IRIS)
-    lh, lv = _eye_ratio(landmarks, LEFT_EYE_CORNERS, LEFT_EYE_LIDS, LEFT_IRIS)
-    return (rh + lh) / 2, (rv + lv) / 2
+    right = _eye_ratio(landmarks, RIGHT_EYE_CORNERS, RIGHT_EYE_LIDS, RIGHT_IRIS)
+    left = _eye_ratio(landmarks, LEFT_EYE_CORNERS, LEFT_EYE_LIDS, LEFT_IRIS)
+    if right is None or left is None:
+        return None
+    return (right[0] + left[0]) / 2, (right[1] + left[1]) / 2
 
 
 def head_yaw_pitch(matrix: np.ndarray) -> tuple[float, float]:
@@ -46,8 +55,10 @@ def head_yaw_pitch(matrix: np.ndarray) -> tuple[float, float]:
     return yaw, pitch
 
 
-def build_feature_vector(landmarks: np.ndarray, matrix: np.ndarray) -> np.ndarray:
-    """[head_yaw_deg, head_pitch_deg, eye_h, eye_v]."""
+def build_feature_vector(landmarks: np.ndarray, matrix: np.ndarray) -> np.ndarray | None:
+    """[head_yaw_deg, head_pitch_deg, eye_h, eye_v], or None during a blink."""
+    ratios = eye_ratios(landmarks)
+    if ratios is None:
+        return None
     yaw, pitch = head_yaw_pitch(matrix)
-    h, v = eye_ratios(landmarks)
-    return np.array([yaw, pitch, h, v])
+    return np.array([yaw, pitch, *ratios])

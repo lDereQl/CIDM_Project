@@ -80,3 +80,12 @@ def test_tracker_flicker_between_candidates_never_switches():
     for _ in range(6):
         assert tracker.update(B) == A
         assert tracker.update(C) == A
+
+
+def test_ema_treats_non_finite_point_as_missing():
+    smoother = EmaSmoother(alpha=0.3)
+    smoother.update((10.0, 10.0))
+    assert smoother.update((float("nan"), 5.0)) == (10.0, 10.0)
+    assert smoother.update((float("inf"), 5.0)) == (10.0, 10.0)
+    x, y = smoother.update((20.0, 20.0))
+    assert x == pytest.approx(13.0) and y == pytest.approx(13.0)

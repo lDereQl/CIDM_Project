@@ -56,3 +56,20 @@ def test_describe_three_same_class_uses_rank():
     assert describe(dets[0], dets) == "bottle (1 of 3 from left)"
     assert describe(dets[1], dets) == "bottle (2 of 3 from left)"
     assert describe(dets[2], dets) == "bottle (3 of 3 from left)"
+
+
+def test_match_detection_follows_object_across_frames():
+    from gaze.selection import match_detection
+
+    old = det("bottle", (50, 0, 150, 100))
+    now = [det("bottle", (60, 5, 160, 105)), det("bottle", (400, 0, 500, 100)), det("book", (55, 0, 155, 100))]
+    assert match_detection(old, now) == now[0]
+
+
+def test_match_detection_none_when_gone_or_far():
+    from gaze.selection import match_detection
+
+    old = det("bottle", (50, 0, 150, 100))
+    assert match_detection(old, [det("book", (50, 0, 150, 100))]) is None
+    assert match_detection(old, [det("bottle", (600, 0, 700, 100))]) is None
+    assert match_detection(old, []) is None

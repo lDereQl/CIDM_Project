@@ -39,3 +39,14 @@ def describe(det: Detection, detections: list[Detection]) -> str:
     if len(same) == 2:
         return f"{det.label} ({'left' if rank == 0 else 'right'})"
     return f"{det.label} ({rank + 1} of {len(same)} from left)"
+
+
+def match_detection(
+    target: Detection, detections: list[Detection], max_shift_px: float = 80.0
+) -> Detection | None:
+    """The current-frame detection of the same object as `target` (same label, nearest center)."""
+    same = [d for d in detections if d.label == target.label]
+    if not same:
+        return None
+    nearest = min(same, key=lambda d: math.dist(d.center, target.center))
+    return nearest if math.dist(nearest.center, target.center) <= max_shift_px else None

@@ -24,11 +24,15 @@ class Detection:
 class ObjectDetector:
     """Pretrained YOLO object detector (COCO classes: bottle, book, cell phone, cup, ...)."""
 
-    def __init__(self, weights: str = "yolo11n.pt", conf: float = 0.35):
+    # The user and the laptop are never attention targets (spec: the screen is not selectable).
+    DEFAULT_EXCLUDE = frozenset({"person", "laptop", "tv"})
+
+    def __init__(self, weights: str = "yolo11n.pt", conf: float = 0.35, exclude=DEFAULT_EXCLUDE):
         from ultralytics import YOLO  # imported here so tests of pure code stay fast
 
         self.model = YOLO(weights)
         self.conf = conf
+        self.exclude = frozenset(exclude)
 
     def detect(self, frame_bgr: np.ndarray) -> list[Detection]:
         result = self.model.predict(frame_bgr, conf=self.conf, verbose=False)[0]
@@ -43,4 +47,5 @@ class ObjectDetector:
                 result.boxes.conf.cpu().numpy(),
                 result.boxes.cls.cpu().numpy(),
             )
+            if self.model.names[int(cls)] not in self.exclude
         ]

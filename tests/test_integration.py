@@ -18,9 +18,19 @@ def test_detector_finds_person_in_sample_image(tmp_path):
     path = tmp_path / "bus.jpg"
     urllib.request.urlretrieve("https://ultralytics.com/images/bus.jpg", path)
     frame = cv2.imread(str(path))
-    detections = ObjectDetector().detect(frame)
+    detections = ObjectDetector(exclude=frozenset()).detect(frame)
     assert all(isinstance(d, Detection) for d in detections)
     assert any(d.label == "person" for d in detections)
+
+
+def test_detector_excludes_person_laptop_tv_by_default(tmp_path):
+    import cv2
+
+    path = tmp_path / "bus.jpg"
+    urllib.request.urlretrieve("https://ultralytics.com/images/bus.jpg", path)
+    labels = {d.label for d in ObjectDetector().detect(cv2.imread(str(path)))}
+    assert labels
+    assert not labels & {"person", "laptop", "tv"}
 
 
 @needs_model

@@ -83,3 +83,17 @@ def test_build_feature_vector_order():
     vec = build_feature_vector(make_landmarks(), rot_y(20))
     assert vec.shape == (4,)
     assert vec == pytest.approx([20.0, 0.0, 0.5, 0.5], abs=1e-6)
+
+
+def test_eye_ratios_closed_lids_return_none():
+    lm = make_landmarks()
+    for eye in (RIGHT, LEFT):  # lids meet: blink
+        lm[eye["lids"][0]] = lm[eye["lids"][1]]
+    assert eye_ratios(lm) is None
+
+
+def test_build_feature_vector_is_none_on_blink():
+    lm = make_landmarks()
+    for eye in (RIGHT, LEFT):
+        lm[eye["lids"][0]] = lm[eye["lids"][1]]
+    assert build_feature_vector(lm, rot_y(5)) is None
