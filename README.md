@@ -4,12 +4,13 @@ Live demo: estimates where you look with the MacBook webcam and highlights the r
 
 ## Setup
 ```
-uv venv --python 3.12
-uv pip install -e . pytest
-uv run python scripts/fetch_models.py     # face landmarker model into models/
-uv run pytest                              # tests, no camera needed
+uv sync                                     # creates the environment (Python 3.12) from uv.lock
+uv run python -m gaze.doctor                # checks Python, packages, models (auto-download) and the camera
+uv run pytest                               # tests, no camera needed
 ```
 macOS asks for camera permission for your terminal on the first run.
+
+**Running the experiments as a participant? Follow `docs/PARTICIPANT_GUIDE.md`. Owner checklist: `docs/OWNER_CHECKLIST.md`.**
 
 ## Window app (main way to use it)
 ```
@@ -20,7 +21,9 @@ uv run python -m gaze.gui
   press Space; look at each highlighted object and press Space. Repeat for 3 rounds, **moving the
   objects to new places each round**. The result is saved to `calibration.json` and loaded on the next start.
   Redo it when the camera, lighting or your seating position changes.
-- **Experiment:** pick a scenario (JSON files in `scenarios/`), type notes (real distances, lighting),
+- **Experiment pack (guided):** enter your name, press Start pack; the window walks through the scenarios in `packs/standard.json`
+  (setup text, Space to start, summary), then **Export results** writes one zip in `exports/`.
+- **Single experiment:** pick a scenario (JSON files in `scenarios/`), type notes (real distances, lighting),
   press Start. The window tells you what to look at; every frame is recorded in
   `runs/<time>-<scenario>/frames.csv` and `meta.json`, and a summary (hit rate per step) is shown at the end.
   Stop ends a run early; the partial run is kept and marked `"completed": false`.
