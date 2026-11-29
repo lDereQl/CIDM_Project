@@ -1,0 +1,18 @@
+[project]
+name = "gaze"
+version = "0.1.0"
+description = "Live gaze and object-of-attention prototype (webcam)"
+requires-python = ">=3.12"
+dependencies = [
+    "mediapipe==1.2.3",
+    "ultralytics==8.4.220",
+    "opencv-python",
+    "numpy",
+]
+
+[dependency-groups]
+dev = ["pytest"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
