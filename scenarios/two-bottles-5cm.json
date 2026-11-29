@@ -1,0 +1,32 @@
+{
+  "name": "two-bottles-5cm",
+  "description": "Look alternately at the left and the right bottle, 3 times each, 6 s per target.",
+  "setup": "Two bottles 5 cm apart (centre to centre), about 1 m from the camera, both fully visible. Write the real distance in the notes.",
+  "settle_s": 1.0,
+  "steps": [
+    {
+      "target": "bottle (left)",
+      "duration_s": 6
+    },
+    {
+      "target": "bottle (right)",
+      "duration_s": 6
+    },
+    {
+      "target": "bottle (left)",
+      "duration_s": 6
+    },
+    {
+      "target": "bottle (right)",
+      "duration_s": 6
+    },
+    {
+      "target": "bottle (left)",
+      "duration_s": 6
+    },
+    {
+      "target": "bottle (right)",
+      "duration_s": 6
+    }
+  ]
+}

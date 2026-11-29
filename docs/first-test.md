@@ -1,6 +1,6 @@
 # First live test
 
-Status: NOT RUN YET. Fill this in after the first calibrate + live session (plan Task 7, steps 2-3).
+Status: NOT RUN YET. Fill this in after the first calibrate + live session (window app: Calibrate, then Sandbox; or the experiment runner).
 
 - Date / setup (distance to camera, lighting, Mac model):
 - Objects and spacing between them (cm):
