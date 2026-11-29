@@ -5,10 +5,12 @@ import numpy as np
 from mediapipe.tasks.python import vision
 
 from gaze.features import build_feature_vector
+from gaze.models import face_model_path
 
 
 class FaceTracker:
-    def __init__(self, model_path: str = "models/face_landmarker.task"):
+    def __init__(self, model_path: str | None = None):
+        model_path = model_path or face_model_path()
         options = vision.FaceLandmarkerOptions(
             base_options=mp.tasks.BaseOptions(model_asset_path=model_path),
             running_mode=vision.RunningMode.IMAGE,
