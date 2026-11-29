@@ -162,3 +162,84 @@ def test_calibration_errors_survive_an_app_restart(tmp_path):
     (run,) = (tmp_path / "runs").iterdir()
     errors = json.loads((run / "meta.json").read_text())["calibration_errors"]
     assert errors["train_px"] is not None and errors["samples"] == 9
+
+
+# ---- packs ----
+from gaze.controller import safe_name  # noqa: E402
+from gaze.packs import Pack  # noqa: E402
+
+S1 = Scenario("s1", "first", "put the bottle left", 0.5, [Step("bottle", 2.0)], {"spacing_cm": 5})
+S2 = Scenario("s2", "second", "put the bottle right", 0.5, [Step("bottle", 2.0)], {"spacing_cm": 10})
+PACK = Pack("p", "d", [S1, S2])
+
+
+def run_scenario(ctrl, pipe, clock, t_start):
+    """Press Space in setup, then feed frames until the scenario ends; returns the last ViewState."""
+    clock.t = t_start
+    ctrl.press_space()
+    pipe.next = labelled("bottle")
+    clock.t = t_start + 1.0
+    ctrl.handle_frame(FRAME)
+    clock.t = t_start + 3.0
+    return ctrl.handle_frame(FRAME)
+
+
+def test_safe_name():
+    assert safe_name("Ann B") == "Ann_B" and safe_name("a/b") == "a_b"
+    assert "/" not in safe_name("../../etc") and "." not in safe_name("../../etc")
+    assert safe_name("   ") == "anonymous" and safe_name("") == "anonymous"
+    assert safe_name("Max_1-ok") == "Max_1-ok"
+
+
+def test_pack_refused_without_calibration_or_participant(tmp_path):
+    ctrl, _, _ = make(tmp_path, mapper=None)
+    with pytest.raises(ValueError, match="calibrate first"):
+        ctrl.start_pack(PACK, "Ann")
+    ctrl2, _, _ = make(tmp_path)
+    with pytest.raises(ValueError, match="participant"):
+        ctrl2.start_pack(PACK, "  ")
+
+
+def test_pack_runs_scenarios_in_order_with_setup_waits(tmp_path):
+    ctrl, pipe, clock = make(tmp_path)
+    ctrl.start_pack(PACK, "Ann B")
+    view = ctrl.handle_frame(FRAME)
+    assert view.mode == "setup" and "s1" in view.instruction and "put the bottle left" in view.instruction
+    view = run_scenario(ctrl, pipe, clock, 0.0)
+    assert view.mode == "setup" and view.summary is not None and "s2" in view.instruction
+    view = run_scenario(ctrl, pipe, clock, 10.0)
+    assert view.mode == "sandbox" and "Pack finished" in view.status
+    runs = sorted((tmp_path / "runs").iterdir())
+    assert len(runs) == 2
+    metas = [json.loads((r / "meta.json").read_text()) for r in runs]
+    by_name = {m["scenario"]["name"]: m for m in metas}
+    assert by_name["s1"]["participant"] == "Ann B" and by_name["s1"]["pack"] == "p"
+    assert by_name["s1"]["params"] == {"spacing_cm": 5} and by_name["s2"]["params"] == {"spacing_cm": 10}
+    assert all(m["completed"] for m in metas)
+
+
+def test_abort_pack_mid_run_keeps_finished_runs_and_marks_current_incomplete(tmp_path):
+    ctrl, pipe, clock = make(tmp_path)
+    ctrl.start_pack(PACK, "Ann")
+    run_scenario(ctrl, pipe, clock, 0.0)  # s1 finished
+    clock.t = 10.0
+    ctrl.press_space()  # s2 starts
+    pipe.next = labelled("bottle")
+    clock.t = 11.0
+    ctrl.handle_frame(FRAME)
+    ctrl.stop_experiment()
+    assert ctrl.handle_frame(FRAME).mode == "sandbox"
+    ctrl.press_space()  # nothing may restart
+    assert ctrl.handle_frame(FRAME).mode == "sandbox"
+    metas = {json.loads((r / "meta.json").read_text())["scenario"]["name"]: json.loads((r / "meta.json").read_text())
+             for r in (tmp_path / "runs").iterdir()}
+    assert metas["s1"]["completed"] is True and metas["s2"]["completed"] is False
+
+
+def test_cancel_in_setup_aborts_pack(tmp_path):
+    ctrl, pipe, clock = make(tmp_path)
+    ctrl.start_pack(PACK, "Ann")
+    run_scenario(ctrl, pipe, clock, 0.0)
+    ctrl.cancel()
+    assert ctrl.handle_frame(FRAME).mode == "sandbox"
+    assert len(list((tmp_path / "runs").iterdir())) == 1

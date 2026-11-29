@@ -9,14 +9,15 @@ import numpy as np
 from gaze.calib_session import CalibrationSession
 from gaze.calibration import GazeMapper
 from gaze.pipeline import FrameResult
-from gaze.recorder import RunRecorder
+from gaze.packs import Pack
+from gaze.recorder import RunRecorder, safe_name  # noqa: F401  (safe_name is re-exported)
 from gaze.scenarios import ExperimentRunner, Scenario
 
 
 @dataclass(frozen=True)
 class ViewState:
     result: FrameResult
-    mode: str  # sandbox | calibrating | experiment
+    mode: str  # sandbox | calibrating | setup | experiment
     instruction: str  # big text for the user
     status: str  # small message line
     summary: dict | None  # set once, on the frame an experiment ends
@@ -35,6 +36,9 @@ class Controller:
         self._notes = ""
         self._calib_errors: dict | None = None
         self._frame_idx = 0
+        self._pack: Pack | None = None
+        self._pack_queue: list[Scenario] = []
+        self._participant = ""
 
     # ---- called from the window ----
     def load_calibration(self, path: str) -> None:
@@ -53,42 +57,63 @@ class Controller:
         with self._lock:
             if self.mode == "calibrating":
                 self._session.press_space()
+            elif self.mode == "setup":
+                scenario = self._pack_queue.pop(0)
+                position = len(self._pack.scenarios) - len(self._pack_queue)
+                extra = {
+                    "participant": self._participant,
+                    "pack": self._pack.name,
+                    "pack_position": position,
+                    "params": scenario.params,
+                }
+                self._begin_experiment(scenario, f"pack {self._pack.name} ({position}/{len(self._pack.scenarios)})", extra)
 
     def cancel(self) -> None:
         with self._lock:
             if self.mode == "calibrating":
                 self.mode, self._session = "sandbox", None
                 self._status = "Calibration cancelled, previous calibration kept."
+            elif self.mode == "setup":
+                self._abort_pack()
+                self.mode, self._status = "sandbox", "Pack stopped. Finished runs are kept."
 
     def start_experiment(self, scenario: Scenario, notes: str = "") -> None:
         with self._lock:
             self._require_sandbox()
             if self.pipeline.mapper is None:
                 raise ValueError("calibrate first")
-            self.pipeline.reset()
-            meta = {
-                **self._meta,
-                "scenario": asdict(scenario),
-                "calibration_path": self.calibration_path,
-                "calibration_errors": self._calib_errors,
-                "notes": notes,
-            }
-            self._recorder = RunRecorder(self.runs_dir, scenario.name, meta)
-            self._runner = ExperimentRunner(scenario, clock=self._clock)
-            self._runner.start()
-            self._notes, self._frame_idx, self.mode = notes, 0, "experiment"
+            self._begin_experiment(scenario, notes, {})
+
+    def start_pack(self, pack: Pack, participant: str) -> None:
+        """Run the scenarios of a pack one after another, waiting for Space before each."""
+        with self._lock:
+            self._require_sandbox()
+            if self.pipeline.mapper is None:
+                raise ValueError("calibrate first")
+            if not participant.strip():
+                raise ValueError("enter a participant name or id first")
+            self._pack, self._pack_queue, self._participant = pack, list(pack.scenarios), participant.strip()
+            self.mode = "setup"
+            self._status = f"Pack '{pack.name}': {len(pack.scenarios)} scenarios."
 
     def stop_experiment(self) -> None:
+        """Stop the running experiment (partial run kept) and abort the rest of a pack."""
         with self._lock:
             if self.mode == "experiment":
+                self._abort_pack()
                 self._end_experiment(completed=False)
                 self._status = f"Stopped. Partial run saved to {self._last_path}"
+            elif self.mode == "setup":
+                self._abort_pack()
+                self.mode, self._status = "sandbox", "Pack stopped. Finished runs are kept."
 
     # ---- called from the worker thread ----
     def handle_frame(self, frame_bgr: np.ndarray) -> ViewState:
         result = self.pipeline.process(frame_bgr)  # slow part, outside the lock
         with self._lock:
             summary, instruction = None, ""
+            if self.mode == "setup":
+                instruction = self._setup_text()
             if self.mode == "calibrating":
                 self._session.feed(result)
                 instruction = self._session.instruction
@@ -100,7 +125,9 @@ class Controller:
                 if score.step_index == -1:
                     summary = self._runner.summary()
                     self._end_experiment(completed=True)
-                    self._status = f"Experiment finished. Saved to {self._last_path}"
+                    self._after_finished_experiment()
+                    if self.mode == "setup":
+                        instruction = self._setup_text()
                 else:
                     self._recorder.log_frame(result, score, self._frame_idx)
                     self._frame_idx += 1
@@ -124,6 +151,43 @@ class Controller:
             self.pipeline.set_mapper(session.mapper)
         self._status = session.message
         self.mode, self._session = "sandbox", None
+
+    def _begin_experiment(self, scenario: Scenario, notes: str, extra_meta: dict) -> None:
+        self.pipeline.reset()
+        meta = {
+            **self._meta,
+            **extra_meta,
+            "scenario": asdict(scenario),
+            "calibration_path": self.calibration_path,
+            "calibration_errors": self._calib_errors,
+            "notes": notes,
+        }
+        self._recorder = RunRecorder(self.runs_dir, scenario.name, meta)
+        self._runner = ExperimentRunner(scenario, clock=self._clock)
+        self._runner.start()
+        self._notes, self._frame_idx, self.mode = notes, 0, "experiment"
+
+    def _setup_text(self) -> str:
+        scenario = self._pack_queue[0]
+        position = len(self._pack.scenarios) - len(self._pack_queue) + 1
+        return (
+            f"Next ({position}/{len(self._pack.scenarios)}): {scenario.name}. {scenario.description}\n"
+            f"Setup: {scenario.setup}\nPress Space when ready."
+        )
+
+    def _after_finished_experiment(self) -> None:
+        """Next pack step (wait for Space) or back to sandbox."""
+        if self._pack is None:
+            self._status = f"Experiment finished. Saved to {self._last_path}"
+        elif self._pack_queue:
+            self.mode = "setup"
+            self._status = f"Run saved to {self._last_path}"
+        else:
+            self._status = "Pack finished. Press Export results and send the zip file."
+            self._pack = None
+
+    def _abort_pack(self) -> None:
+        self._pack, self._pack_queue = None, []
 
     def _end_experiment(self, completed: bool) -> None:
         self._last_path = self._recorder.path

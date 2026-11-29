@@ -2,6 +2,7 @@
 import csv
 import json
 import os
+import re
 import time
 from datetime import datetime
 from pathlib import Path
@@ -15,6 +16,11 @@ COLUMNS = [
     "candidate_label", "selected_label", "sel_x1", "sel_y1", "sel_x2", "sel_y2",
     "detections_json", "latency_ms", "fps",
 ]
+
+
+def safe_name(text: str) -> str:
+    """Text made safe for a file name: letters, digits, '_' and '-' only; empty becomes "anonymous"."""
+    return re.sub(r"[^A-Za-z0-9_-]+", "_", text.strip()).strip("_") or "anonymous"
 
 
 def _pair(point) -> list:
