@@ -53,3 +53,14 @@ def test_draw_frame_draws_target_and_gaze_point():
     other = Detection("book", 0.8, (300, 100, 400, 300))
     out = draw_frame(frame, [target, other], (150.0, 200.0), target, "bottle (left)", 25.0, True)
     assert out.sum() > 0
+
+
+def test_draw_frame_boxes_and_text_are_green_not_grey():
+    frame = np.full((480, 640, 3), 128, dtype=np.uint8)  # grey background, like the real camera view
+    other = Detection("book", 0.8, (300, 100, 400, 300))
+    out = draw_frame(frame, [other], None, None, None, 25.0, True)
+    b, g, r = (int(v) for v in out[200, 300])  # left edge of a non-target box
+    assert g > 150 and b < 60 and r < 60
+    text_region = out[10:35, 10:90].reshape(-1, 3)  # the fps text
+    greens = [(int(b), int(g), int(r)) for b, g, r in text_region if g > 150 and b < 60 and r < 60]
+    assert greens  # fps text is drawn in green

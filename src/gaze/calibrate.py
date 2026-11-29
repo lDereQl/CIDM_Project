@@ -17,7 +17,7 @@ from gaze.calibration import MIN_SAMPLES, GazeMapper, count_distinct_points, lea
 from gaze.camera import open_camera
 from gaze.detection import Detection, ObjectDetector
 from gaze.face import FaceTracker
-from gaze.overlay import draw_frame
+from gaze.overlay import draw_frame, put_text
 
 SAMPLE_FRAMES = 10
 MIN_OBJECTS = 3
@@ -79,7 +79,7 @@ def main() -> None:
 
                     def show_target(frame, target=target, text=text, frozen=frozen):
                         img = draw_frame(frame, frozen, None, target, "look here", 0.0, face.process(frame) is not None)
-                        cv2.putText(img, text, (10, 90), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 255), 2)
+                        put_text(img, text, (10, 90))
                         return img
 
                     wait_for_space(cap, show_target)
@@ -121,7 +121,7 @@ def freeze_objects(cap, detector: ObjectDetector, round_idx: int, rounds: int) -
             held[:] = detector.detect(frame)
             text = f"Round {round_idx + 1}/{rounds}: place objects ({len(held)} found, need {MIN_OBJECTS}), SPACE to freeze"
             img = draw_frame(frame, held, None, None, None, 0.0, True)
-            cv2.putText(img, text, (10, 60), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 255), 2)
+            put_text(img, text, (10, 60))
             return img
 
         wait_for_space(cap, show)
