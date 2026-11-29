@@ -13,7 +13,7 @@ import sys
 import cv2
 import numpy as np
 
-from gaze.calibration import GazeMapper, count_distinct_points, leave_one_out_error
+from gaze.calibration import MIN_SAMPLES, GazeMapper, count_distinct_points, leave_one_out_error
 from gaze.camera import open_camera
 from gaze.detection import Detection, ObjectDetector
 from gaze.face import FaceTracker
@@ -59,7 +59,7 @@ def collect_features(cap, face: FaceTracker, target: Detection) -> np.ndarray | 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Calibrate gaze using real objects")
     parser.add_argument("--out", required=True)
-    parser.add_argument("--rounds", type=int, default=2)
+    parser.add_argument("--rounds", type=int, default=3)
     parser.add_argument("--camera", type=int, default=0)
     args = parser.parse_args()
 
@@ -101,14 +101,14 @@ def main() -> None:
         )
     try:
         mapper = GazeMapper.fit(np.array(features), np.array(points))
-        loo = leave_one_out_error(np.array(features), np.array(points))
+        loo = leave_one_out_error(np.array(features), np.array(points)) if len(features) > MIN_SAMPLES else None
     except ValueError as err:
         sys.exit(f"Calibration failed: {err}")
     errors = [np.hypot(*(np.array(mapper.predict(f)) - np.array(p))) for f, p in zip(features, points)]
     mapper.save(args.out)
     print(
         f"Saved {args.out}: {len(features)} samples, mean error {np.mean(errors):.1f} px on the samples, "
-        f"{loo:.1f} px leave-one-out (the honest estimate)"
+        + (f"{loo:.1f} px leave-one-out (the honest estimate)" if loo is not None else "too few samples for leave-one-out")
     )
 
 
