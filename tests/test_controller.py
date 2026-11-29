@@ -128,3 +128,37 @@ def test_cancel_calibration_keeps_previous_mapper(tmp_path):
     ctrl.cancel()
     assert pipe.mapper is MAPPER
     assert ctrl.handle_frame(FRAME).mode == "sandbox"
+
+
+def test_calibration_feedback_reaches_the_view(tmp_path):
+    ctrl, pipe, _ = make(tmp_path, mapper=None)
+    ctrl.start_calibration()
+    pipe.next = result(detections=[ROUNDS_3[0][0]])
+    ctrl.handle_frame(FRAME)
+    ctrl.press_space()
+    assert "Need at least 3" in ctrl.handle_frame(FRAME).instruction
+
+
+def calibrate(ctrl, pipe):
+    ctrl.start_calibration()
+    for dets in ROUNDS_3:
+        pipe.next = result(detections=dets)
+        ctrl.handle_frame(FRAME)
+        ctrl.press_space()
+        for det in dets:
+            ctrl.press_space()
+            for _ in range(10):
+                pipe.next = result(features=features_for(det))
+                ctrl.handle_frame(FRAME)
+
+
+def test_calibration_errors_survive_an_app_restart(tmp_path):
+    ctrl, pipe, _ = make(tmp_path, mapper=None)
+    calibrate(ctrl, pipe)
+    ctrl2, pipe2, _ = make(tmp_path, mapper=None)
+    ctrl2.load_calibration(str(tmp_path / "cal.json"))
+    ctrl2.start_experiment(SCENARIO)
+    ctrl2.stop_experiment()
+    (run,) = (tmp_path / "runs").iterdir()
+    errors = json.loads((run / "meta.json").read_text())["calibration_errors"]
+    assert errors["train_px"] is not None and errors["samples"] == 9

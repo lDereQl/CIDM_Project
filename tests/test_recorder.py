@@ -90,3 +90,19 @@ def test_finish_incomplete_marks_completed_false(tmp_path):
     rec = RunRecorder(str(tmp_path), "s", {}, now=NOW)
     rec.finish(None, completed=False)
     assert json.loads((rec.path / "meta.json").read_text())["completed"] is False
+
+
+def test_meta_json_exists_from_the_start_so_a_crash_loses_nothing(tmp_path):
+    rec = RunRecorder(str(tmp_path), "s", {"scenario": {"name": "s"}, "notes": "n"}, now=NOW)
+    meta = json.loads((rec.path / "meta.json").read_text())  # before finish()
+    assert meta["completed"] is False and meta["finished"] is None
+    assert meta["scenario"] == {"name": "s"} and meta["started"].startswith("2026-12-01T14:30:05")
+    rec.finish(None)
+
+
+def test_hit_class_column(tmp_path):
+    rec = RunRecorder(str(tmp_path), "s", {}, now=NOW)
+    rec.log_frame(make_result(), FrameScore(0, "bottle (left)", True, False, True), 0)
+    rec.finish(None)
+    row = rows(rec)[0]
+    assert row["hit"] == "0" and row["hit_class"] == "1"

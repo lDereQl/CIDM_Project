@@ -33,9 +33,15 @@ class GazeMapper:
         x, y = np.append(np.asarray(features, dtype=float), 1.0) @ self.weights
         return float(x), float(y)
 
-    def save(self, path: str) -> None:
+    def save(self, path: str, meta: dict | None = None) -> None:
+        """Weights plus optional metadata (calibration errors, sample count)."""
         with open(path, "w") as f:
-            json.dump({"weights": self.weights.tolist()}, f)
+            json.dump({"weights": self.weights.tolist(), "meta": meta or {}}, f)
+
+    @staticmethod
+    def load_meta(path: str) -> dict:
+        with open(path) as f:
+            return json.load(f).get("meta", {})
 
     @classmethod
     def load(cls, path: str) -> "GazeMapper":

@@ -43,10 +43,11 @@ class CalibrationSession:
     @property
     def instruction(self) -> str:
         round_txt = f"round {self._round + 1}/{self.rounds}"
+        note = f"  [{self.message}]" if self.message else ""
         if self.state == "freeze":
-            return f"Place the objects ({round_txt}), then press SPACE. Move them to new places each round."
+            return f"Place the objects ({round_txt}), then press SPACE. Move them to new places each round.{note}"
         if self.state == "target":
-            return f"Look at the {self.current_target.label}, then press SPACE ({round_txt})"
+            return f"Look at the {self.current_target.label}, then press SPACE ({round_txt}){note}"
         if self.state == "sampling":
             return f"Keep looking at the {self.current_target.label} ..."
         return self.message

@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from gaze.scenarios import ExperimentRunner, FrameScore, Scenario, Step, list_scenarios, load_scenario
+from gaze.scenarios import ExperimentRunner, FrameScore, Scenario, Step, list_scenarios, load_scenario, scan_scenarios
 
 
 class Clock:
@@ -123,5 +123,46 @@ def test_load_rejects_invalid_scenarios_naming_the_file(tmp_path, data):
 
 def test_list_scenarios_sorted_by_name(tmp_path):
     for name in ("b", "a", "c"):
-        write(tmp_path, {"name": name, "steps": [{"target": "x", "duration_s": 1}]}, name=f"{name}.json")
+        write(tmp_path, {"name": name, "steps": [{"target": "x", "duration_s": 3}]}, name=f"{name}.json")
     assert [s.name for s in list_scenarios(str(tmp_path))] == ["a", "b", "c"]
+
+
+def test_class_level_hit_ignores_the_left_right_suffix():
+    runner, clock = started()
+    clock.t = 2.0
+    flicker = runner.tick("bottle", True)  # the other bottle was not detected this frame
+    assert flicker.hit is False and flicker.hit_class is True
+    assert runner.tick("book", True).hit_class is False
+    summary = runner.summary()["steps"][0]
+    assert summary["hits_class"] == 1 and summary["hit_rate_class"] == pytest.approx(1 / 2)
+    assert runner.summary()["overall"]["hit_rate_class"] == pytest.approx(1 / 2)
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"name": "n", "steps": ["bottle", 6]},
+        {"name": "n", "settle_s": "1", "steps": [{"target": "a", "duration_s": 5}]},
+        {"name": "n", "settle_s": -1, "steps": [{"target": "a", "duration_s": 5}]},
+        {"name": "n", "settle_s": 5, "steps": [{"target": "a", "duration_s": 5}]},
+        {"name": "n", "steps": [{"target": "a", "duration_s": True}]},
+        {"name": "../evil", "steps": [{"target": "a", "duration_s": 5}]},
+        {"name": "a/b", "steps": [{"target": "a", "duration_s": 5}]},
+    ],
+)
+def test_load_rejects_more_invalid_shapes_with_value_error_naming_the_file(tmp_path, data):
+    path = write(tmp_path, data, name="bad.json")
+    with pytest.raises(ValueError) as err:
+        load_scenario(path)
+    assert "bad.json" in str(err.value)
+
+
+def test_scan_scenarios_skips_invalid_and_duplicate_files_and_reports_them(tmp_path):
+    ok = {"name": "good", "steps": [{"target": "x", "duration_s": 3}]}
+    write(tmp_path, ok, name="a.json")
+    write(tmp_path, {"name": "good", "steps": [{"target": "y", "duration_s": 3}]}, name="b.json")
+    write(tmp_path, {"name": "bad"}, name="c.json")
+    scenarios, errors = scan_scenarios(str(tmp_path))
+    assert [s.name for s in scenarios] == ["good"]
+    assert any("b.json" in e and "duplicate" in e for e in errors)
+    assert any("c.json" in e for e in errors)

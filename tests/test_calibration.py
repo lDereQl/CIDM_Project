@@ -79,3 +79,18 @@ def test_leave_one_out_error_is_finite_and_not_below_training_error():
     assert np.isfinite(loo)
     assert loo >= train * 0.9
     assert loo < 10.0
+
+
+def test_save_with_meta_roundtrip_and_load_meta(tmp_path):
+    features, points = make_data(30)
+    mapper = GazeMapper.fit(features, points)
+    path = str(tmp_path / "cal.json")
+    mapper.save(path, meta={"train_px": 1.5, "leave_one_out_px": 3.0, "samples": 9})
+    assert GazeMapper.load_meta(path) == {"train_px": 1.5, "leave_one_out_px": 3.0, "samples": 9}
+    assert GazeMapper.load(path).predict(features[0]) == pytest.approx(mapper.predict(features[0]))
+
+
+def test_load_meta_of_old_file_without_meta_is_empty(tmp_path):
+    path = tmp_path / "old.json"
+    path.write_text('{"weights": [[0,0],[0,0],[0,0],[0,0],[0,0]]}')
+    assert GazeMapper.load_meta(str(path)) == {}

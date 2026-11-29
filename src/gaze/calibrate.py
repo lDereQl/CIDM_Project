@@ -105,7 +105,7 @@ def main() -> None:
     except ValueError as err:
         sys.exit(f"Calibration failed: {err}")
     errors = [np.hypot(*(np.array(mapper.predict(f)) - np.array(p))) for f, p in zip(features, points)]
-    mapper.save(args.out)
+    mapper.save(args.out, meta={"train_px": float(np.mean(errors)), "leave_one_out_px": loo, "samples": len(features)})
     print(
         f"Saved {args.out}: {len(features)} samples, mean error {np.mean(errors):.1f} px on the samples, "
         + (f"{loo:.1f} px leave-one-out (the honest estimate)" if loo is not None else "too few samples for leave-one-out")

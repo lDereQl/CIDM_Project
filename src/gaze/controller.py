@@ -40,6 +40,7 @@ class Controller:
     def load_calibration(self, path: str) -> None:
         with self._lock:
             self.pipeline.set_mapper(GazeMapper.load(path))
+            self._calib_errors = GazeMapper.load_meta(path) or None
             self.calibration_path = path
             self._status = f"Loaded calibration {path}"
 
@@ -70,6 +71,7 @@ class Controller:
                 "scenario": asdict(scenario),
                 "calibration_path": self.calibration_path,
                 "calibration_errors": self._calib_errors,
+                "notes": notes,
             }
             self._recorder = RunRecorder(self.runs_dir, scenario.name, meta)
             self._runner = ExperimentRunner(scenario, clock=self._clock)
@@ -113,9 +115,13 @@ class Controller:
     def _finish_calibration(self) -> None:
         session = self._session
         if session.state == "done":
-            session.mapper.save(self.calibration_path)
+            self._calib_errors = {
+                "train_px": session.train_error,
+                "leave_one_out_px": session.loo_error,
+                "samples": session.n_samples,
+            }
+            session.mapper.save(self.calibration_path, meta=self._calib_errors)
             self.pipeline.set_mapper(session.mapper)
-            self._calib_errors = {"train_px": session.train_error, "leave_one_out_px": session.loo_error}
         self._status = session.message
         self.mode, self._session = "sandbox", None
 

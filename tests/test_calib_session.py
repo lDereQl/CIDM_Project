@@ -104,3 +104,19 @@ def test_no_face_for_all_retries_skips_target():
     look_at(s, dets[0], face=False)
     assert s.current_target == dets[1]
     assert s.n_samples == 0
+
+
+def test_too_few_objects_message_is_part_of_the_instruction():
+    s = CalibrationSession()
+    s.feed(result(detections=[box(100, 100)]))
+    s.press_space()
+    assert "Need at least 3" in s.instruction
+
+
+def test_retry_message_is_part_of_the_instruction():
+    s = CalibrationSession(rounds=1)
+    dets = ROUNDS_3[0]
+    s.feed(result(detections=dets))
+    s.press_space()
+    look_at(s, dets[0], face=False)
+    assert "again" in s.instruction

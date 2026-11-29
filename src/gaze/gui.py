@@ -20,7 +20,7 @@ from gaze.detection import ObjectDetector
 from gaze.face import FaceTracker
 from gaze.overlay import draw_frame
 from gaze.pipeline import Pipeline
-from gaze.scenarios import list_scenarios
+from gaze.scenarios import scan_scenarios
 
 MAX_VIEW_WIDTH = 960
 
@@ -35,6 +35,7 @@ def format_summary(summary: dict) -> str:
         f"Scenario: {summary['scenario']}",
         f"Overall: {_pct(o['hit_rate'])} ({o['hits']} hits / {o['frames_scored']} scored frames), "
         f"no-face frames: {o['no_face_frames']}",
+        f"Class only (ignores left/right label flicker): {_pct(o.get('hit_rate_class'))}",
     ]
     for i, s in enumerate(summary["steps"], 1):
         lines.append(
@@ -47,10 +48,11 @@ def format_summary(summary: dict) -> str:
 class App:
     def __init__(self, root: tk.Tk, controller: Controller, cap, face: FaceTracker, scenarios_dir: str):
         self.root, self.controller, self.cap, self.face = root, controller, cap, face
-        self.scenarios = {s.name: s for s in list_scenarios(scenarios_dir)}
+        found, skipped = scan_scenarios(scenarios_dir)
+        self.scenarios = {s.name: s for s in found}
         self._view: ViewState | None = None
         self._error: str | None = None
-        self._flash: str | None = None
+        self._flash: str | None = "Skipped scenario files: " + "; ".join(skipped) if skipped else None
         self._lock = threading.Lock()
         self._stop = threading.Event()
         self._photo = None
