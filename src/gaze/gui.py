@@ -20,6 +20,8 @@ from gaze.detection import ObjectDetector
 from gaze.face import FaceTracker
 from gaze.overlay import draw_frame
 from gaze.pipeline import Pipeline
+from gaze.export import export_results
+from gaze.packs import scan_packs
 from gaze.scenarios import scan_scenarios
 
 MAX_VIEW_WIDTH = 960
@@ -46,10 +48,17 @@ def format_summary(summary: dict) -> str:
 
 
 class App:
-    def __init__(self, root: tk.Tk, controller: Controller, cap, face: FaceTracker, scenarios_dir: str):
+    def __init__(
+        self, root: tk.Tk, controller: Controller, cap, face: FaceTracker, scenarios_dir: str,
+        packs_dir: str = "packs", exports_dir: str = "exports",
+    ):
         self.root, self.controller, self.cap, self.face = root, controller, cap, face
+        self.exports_dir = exports_dir
         found, skipped = scan_scenarios(scenarios_dir)
         self.scenarios = {s.name: s for s in found}
+        packs, pack_errors = scan_packs(packs_dir, self.scenarios)
+        self.packs = {p.name: p for p in packs}
+        skipped = skipped + pack_errors
         self._view: ViewState | None = None
         self._error: str | None = None
         self._flash: str | None = "Skipped scenario files: " + "; ".join(skipped) if skipped else None
@@ -83,7 +92,17 @@ class App:
         ttk.Button(right, text="Confirm (Space)", command=self.controller.press_space).pack(fill="x")
         ttk.Button(right, text="Cancel", command=self.controller.cancel).pack(fill="x")
         ttk.Separator(right).pack(fill="x", pady=8)
-        ttk.Label(right, text="Experiment", font=("Helvetica", 12, "bold")).pack(anchor="w")
+        ttk.Label(right, text="Experiment pack (guided)", font=("Helvetica", 12, "bold")).pack(anchor="w")
+        ttk.Label(right, text="Your name or id").pack(anchor="w")
+        self.participant = tk.Entry(right)
+        self.participant.pack(fill="x")
+        self.participant.bind("<Return>", lambda e: self.root.focus_set())
+        self.pack_var = tk.StringVar(value=next(iter(self.packs), ""))
+        ttk.Combobox(right, textvariable=self.pack_var, values=list(self.packs), state="readonly").pack(fill="x", pady=2)
+        ttk.Button(right, text="Start pack", command=self._start_pack).pack(fill="x")
+        ttk.Button(right, text="Export results", command=self._export).pack(fill="x", pady=(2, 0))
+        ttk.Separator(right).pack(fill="x", pady=8)
+        ttk.Label(right, text="Single experiment", font=("Helvetica", 12, "bold")).pack(anchor="w")
         self.scenario_var = tk.StringVar(value=next(iter(self.scenarios), ""))
         box = ttk.Combobox(right, textvariable=self.scenario_var, values=list(self.scenarios), state="readonly")
         box.pack(fill="x")
@@ -93,11 +112,12 @@ class App:
         ttk.Label(right, text="Notes (distances, lighting ...)").pack(anchor="w")
         self.notes = tk.Entry(right)
         self.notes.pack(fill="x")
+        self.notes.bind("<Return>", lambda e: self.root.focus_set())
         ttk.Button(right, text="Start experiment", command=self._start_experiment).pack(fill="x", pady=(6, 0))
         ttk.Button(right, text="Stop", command=self.controller.stop_experiment).pack(fill="x")
         ttk.Separator(right).pack(fill="x", pady=8)
         ttk.Label(right, text="Summary", font=("Helvetica", 12, "bold")).pack(anchor="w")
-        self.summary = tk.Text(right, width=38, height=12, state="disabled", wrap="word")
+        self.summary = tk.Text(right, width=38, height=10, state="disabled", wrap="word")
         self.summary.pack(fill="both", expand=True)
         self._show_scenario()
 
@@ -113,12 +133,31 @@ class App:
         except ValueError as err:
             self._flash = str(err)
 
+    def _start_pack(self) -> None:
+        pack = self.packs.get(self.pack_var.get())
+        if pack is None:
+            self._flash = "No pack found in the packs folder."
+            return
+        self._set_summary("")
+        self.root.focus_set()  # so that Space confirms instead of typing into the name field
+        self._call(self.controller.start_pack, pack, self.participant.get())
+
+    def _export(self) -> None:
+        try:
+            path = export_results(
+                self.controller.runs_dir, self.controller.calibration_path, self.exports_dir, self.participant.get() or "anonymous"
+            )
+            self._flash = f"Results saved: {path.resolve()}  (send this file to the author)"
+        except (ValueError, OSError) as err:
+            self._flash = f"Export failed: {err}"
+
     def _start_experiment(self) -> None:
         sc = self.scenarios.get(self.scenario_var.get())
         if sc is None:
             self._flash = "No scenario selected."
             return
         self._set_summary("")
+        self.root.focus_set()
         self._call(self.controller.start_experiment, sc, self.notes.get())
 
     def _on_space(self, event) -> None:
@@ -129,6 +168,12 @@ class App:
         self.summary.config(state="normal")
         self.summary.delete("1.0", "end")
         self.summary.insert("1.0", text)
+        self.summary.config(state="disabled")
+
+    def _add_summary(self, text: str) -> None:
+        self.summary.config(state="normal")
+        self.summary.insert("end", text + "\n\n")
+        self.summary.see("end")
         self.summary.config(state="disabled")
 
     # ---- worker thread and drawing ----
@@ -159,7 +204,7 @@ class App:
             self.instruction.config(text=view.instruction)
             self.status.config(text=error or self._flash or view.status)
             if view.summary:
-                self._set_summary(format_summary(view.summary))
+                self._add_summary(format_summary(view.summary))
         elif error:
             self.status.config(text=error)
         if not self._stop.is_set():
@@ -180,6 +225,8 @@ def main() -> None:
     parser.add_argument("--runs", default="runs")
     parser.add_argument("--calibration", default="calibration.json")
     parser.add_argument("--scenarios", default="scenarios")
+    parser.add_argument("--packs", default="packs")
+    parser.add_argument("--exports", default="exports")
     args = parser.parse_args()
 
     try:
@@ -203,7 +250,7 @@ def main() -> None:
     if Path(args.calibration).exists():
         controller.load_calibration(args.calibration)
     root = tk.Tk()
-    App(root, controller, cap, face, args.scenarios)
+    App(root, controller, cap, face, args.scenarios, args.packs, args.exports)
     root.mainloop()
 
 
