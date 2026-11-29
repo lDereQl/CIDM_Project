@@ -166,3 +166,18 @@ def test_scan_scenarios_skips_invalid_and_duplicate_files_and_reports_them(tmp_p
     assert [s.name for s in scenarios] == ["good"]
     assert any("b.json" in e and "duplicate" in e for e in errors)
     assert any("c.json" in e for e in errors)
+
+
+def test_params_loaded_and_default_empty(tmp_path):
+    with_params = write(tmp_path, {"name": "n", "steps": [{"target": "a", "duration_s": 5}],
+                                   "params": {"spacing_cm": 20, "lighting": "normal"}}, name="p.json")
+    assert load_scenario(with_params).params == {"spacing_cm": 20, "lighting": "normal"}
+    without = write(tmp_path, {"name": "m", "steps": [{"target": "a", "duration_s": 5}]}, name="q.json")
+    assert load_scenario(without).params == {}
+
+
+@pytest.mark.parametrize("params", [[1, 2], {"a": [1]}, {"a": True}, {"a": None}])
+def test_invalid_params_rejected_naming_the_file(tmp_path, params):
+    path = write(tmp_path, {"name": "n", "steps": [{"target": "a", "duration_s": 5}], "params": params}, name="bad.json")
+    with pytest.raises(ValueError, match="bad.json"):
+        load_scenario(path)

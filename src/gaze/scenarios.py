@@ -2,7 +2,7 @@
 import json
 import re
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 
@@ -19,6 +19,7 @@ class Scenario:
     setup: str
     settle_s: float  # first seconds of every step are logged but not scored
     steps: list[Step]
+    params: dict = field(default_factory=dict)  # fixed conditions, e.g. spacing_cm; copied into meta.json
 
 
 NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*")  # becomes part of a folder name: no slashes, no ".."
@@ -62,12 +63,18 @@ def load_scenario(path: str) -> Scenario:
         raise ValueError(f"{name_of_file}: 'settle_s' must be a number >= 0")
     if settle >= max(step.duration_s for step in steps):
         raise ValueError(f"{name_of_file}: 'settle_s' must be shorter than the longest step, or nothing is scored")
+    params = data.get("params", {})
+    if not isinstance(params, dict) or not all(
+        isinstance(k, str) and (isinstance(v, str) or _is_number(v)) for k, v in params.items()
+    ):
+        raise ValueError(f"{name_of_file}: 'params' must be an object with text or number values")
     return Scenario(
         name=data["name"],
         description=str(data.get("description", "")),
         setup=str(data.get("setup", "")),
         settle_s=float(settle),
         steps=steps,
+        params=params,
     )
 
 

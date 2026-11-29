@@ -28,5 +28,10 @@
       "target": "bottle",
       "duration_s": 6
     }
-  ]
+  ],
+  "params": {
+    "spacing_cm": 20,
+    "distance_cm": 100,
+    "lighting": "normal"
+  }
 }

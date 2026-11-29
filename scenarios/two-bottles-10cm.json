@@ -1,0 +1,37 @@
+{
+  "name": "two-bottles-10cm",
+  "description": "Look alternately at the left and the right bottle, 3 times each, 6 s per target.",
+  "setup": "Two bottles 10 cm apart (centre to centre, measure with a ruler), both fully visible, sit about 1 m from the camera, normal room light.",
+  "settle_s": 1.0,
+  "params": {
+    "spacing_cm": 10,
+    "distance_cm": 100,
+    "lighting": "normal"
+  },
+  "steps": [
+    {
+      "target": "bottle (left)",
+      "duration_s": 6
+    },
+    {
+      "target": "bottle (right)",
+      "duration_s": 6
+    },
+    {
+      "target": "bottle (left)",
+      "duration_s": 6
+    },
+    {
+      "target": "bottle (right)",
+      "duration_s": 6
+    },
+    {
+      "target": "bottle (left)",
+      "duration_s": 6
+    },
+    {
+      "target": "bottle (right)",
+      "duration_s": 6
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "name": "standard",
+  "description": "Standard pack, about 15-20 minutes: object choice, spacing, distance and light.",
+  "scenarios": [
+    "three-objects",
+    "two-bottles-20cm",
+    "two-bottles-10cm",
+    "two-bottles-5cm",
+    "two-bottles-20cm-far",
+    "two-bottles-20cm-dim"
+  ]
+}
