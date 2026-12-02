@@ -12,11 +12,18 @@ class Check:
     detail: str
 
 
+def with_linux_hint(message: str) -> str:
+    """Linux needs a few system graphics libraries for MediaPipe and OpenCV; say how to get them."""
+    if "libEGL" in message or "libGL" in message or "libGLES" in message:
+        return message + "  -> Linux fix: sudo apt install libgl1 libegl1 libgles2 libglib2.0-0"
+    return message
+
+
 def check_import(module: str) -> Check:
     try:
         importlib.import_module(module)
     except Exception as err:  # a broken install can raise more than ImportError
-        return Check(f"import {module}", False, f"cannot import {module}: {err}")
+        return Check(f"import {module}", False, with_linux_hint(f"cannot import {module}: {err}"))
     return Check(f"import {module}", True, "ok")
 
 
@@ -65,7 +72,7 @@ def run_checks() -> list[Check]:
         tracker.close()
         checks.append(Check("face tracker", True, "runs on a test image"))
     except Exception as err:
-        checks.append(Check("face tracker", False, str(err)))
+        checks.append(Check("face tracker", False, with_linux_hint(str(err))))
     try:
         from gaze.detection import ObjectDetector
 

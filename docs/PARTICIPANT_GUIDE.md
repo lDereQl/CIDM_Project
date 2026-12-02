@@ -20,6 +20,8 @@ Install uv:
 - Windows (PowerShell): `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`
 - macOS / Linux: `curl -LsSf https://astral.sh/uv/install.sh | sh`
 
+Linux only: install the system graphics libraries once: `sudo apt install libgl1 libegl1 libgles2 libglib2.0-0` (Debian/Ubuntu names).
+
 Close and reopen the terminal, then:
 
 ```

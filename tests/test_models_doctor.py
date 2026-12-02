@@ -46,3 +46,11 @@ def test_windows_also_tries_directshow():
     assert _backends("win32") == [cv2.CAP_ANY, cv2.CAP_DSHOW]
     assert _backends("darwin") == [cv2.CAP_ANY]
     assert _backends("linux") == [cv2.CAP_ANY]
+
+
+def test_linux_hint_for_missing_graphics_libraries():
+    from gaze.doctor import with_linux_hint
+
+    hint = with_linux_hint("OSError: libEGL.so.1: cannot open shared object file")
+    assert "libegl1" in hint and "libEGL.so.1" in hint
+    assert with_linux_hint("something else") == "something else"
