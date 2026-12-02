@@ -23,8 +23,8 @@ Install uv:
 Close and reopen the terminal, then:
 
 ```
-git clone <REPO_URL>
-cd engineering-project
+git clone https://github.com/lDereQl/CIDM_Project.git
+cd CIDM_Project
 uv sync
 uv run python -m gaze.doctor
 ```

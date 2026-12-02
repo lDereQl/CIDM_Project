@@ -8,7 +8,7 @@
 4. **Create the remote** (for example a private GitHub repository), then
    `git remote add origin <url>` and `git push -u origin main`. Add the teammates as collaborators
    (GitHub: Settings > Collaborators).
-5. **Fill in the two placeholders** in `docs/PARTICIPANT_GUIDE.md`: `<REPO_URL>` and `<WHERE_TO_SEND>`; commit and push.
+5. **Fill in the remaining placeholder** in `docs/PARTICIPANT_GUIDE.md`: `<WHERE_TO_SEND>` (the clone URL `https://github.com/lDereQl/CIDM_Project.git` is already in); commit and push.
 6. **Check the tests on all three systems:** on GitHub open the Actions tab. The workflow `tests` must be green on
    Windows, macOS and Linux. If a system is red, fix that before inviting people (it is the closest thing to testing on Windows).
 7. **Dry run with one teammate** (ideally on Windows) following only `docs/PARTICIPANT_GUIDE.md`. Fix every place where they got stuck.
